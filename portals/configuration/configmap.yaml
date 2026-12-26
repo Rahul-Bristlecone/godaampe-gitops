@@ -1,0 +1,30 @@
+# -----------------------------------------------------------------------------
+# Kubernetes ConfigMap: Centralized Environment Variables
+# -----------------------------------------------------------------------------
+# This file stores non-sensitive topology information (URLs, Ports, Flags).
+# It allows us to inject configuration into the Python Pods at runtime without
+# hardcoding these values into the application code or Docker image.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: godaampe-config
+  namespace: godaampe
+  annotations:
+    # Reflector creates the local copies asynchronously after this wave.
+    argocd.argoproj.io/sync-wave: "0"
+    reflector.v1.k8s.emberstack.com/reflection-allowed: "true"
+    reflector.v1.k8s.emberstack.com/reflection-allowed-namespaces: "supplier-ns,retailer-ns,sales-ns"
+    reflector.v1.k8s.emberstack.com/reflection-auto-enabled: "true"
+    reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: "supplier-ns,retailer-ns,sales-ns"
+data:
+  MYSQL_DATABASE: godaampe_db
+  
+  # Notice how we use internal Kubernetes DNS names (e.g., 'godaampe-db').
+  # The Python app doesn't need to know the physical IP address of the EC2 node.
+  DB_HOST: godaampe-db
+  DB_PORT: "3306"
+  REDIS_HOST: redis-service
+  REDIS_PORT: "6379"
+  
+  # CORS Configuration, injected dynamically so it can be changed per-environment
+  ALLOWED_ORIGINS: "http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:3000,http://localhost:3000"

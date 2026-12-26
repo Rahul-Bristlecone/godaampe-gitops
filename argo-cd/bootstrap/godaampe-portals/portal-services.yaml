@@ -1,0 +1,41 @@
+# -----------------------------------------------------------------------------
+# ArgoCD Child Application (The "Directory Scanner")
+# -----------------------------------------------------------------------------
+# This file is dynamically discovered by `root-app.yaml`.
+# Its purpose is to act as a recursive scanner for the entire backend folder.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: godaampe-backend
+  namespace: argocd
+spec:
+  project: default
+  
+  # ---------------------------------------------------------------------------
+  # The Recursive Source
+  # ---------------------------------------------------------------------------
+  # Tells ArgoCD: "Go into the `backend` folder, and recursively scan every 
+  # single subfolder (user-service, order-service, db). If you find any 
+  # Kubernetes YAMLs, deploy them automatically."
+  source:
+    repoURL: https://github.com/Rahul-Bristlecone/godaampe-gitops.git
+    targetRevision: main
+    path: portals
+    directory:
+      recurse: true # This is the magic key that allows microservice scaling without ArgoCD updates
+      
+  # ---------------------------------------------------------------------------
+  # The Destination
+  # ---------------------------------------------------------------------------
+  # Deploys all discovered YAMLs into the `default` namespace of the cluster.
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+    
+  # ---------------------------------------------------------------------------
+  # Strict GitOps Governance
+  # ---------------------------------------------------------------------------
+  syncPolicy:
+    automated:
+      prune: true       # Destroys any K8s resources that were deleted from Git
+      selfHeal: true    # Immediately reverts any manual `kubectl edit` back to Git state

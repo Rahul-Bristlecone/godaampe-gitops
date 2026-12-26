@@ -1,0 +1,62 @@
+# -----------------------------------------------------------------------------
+# ArgoCD Root Application (The "App of Apps" Pattern)
+# -----------------------------------------------------------------------------
+# This is the Master Map. This is the ONLY file a DevOps engineer manually 
+# applies to the cluster (`kubectl apply -f root-app.yaml`).
+# Once applied, ArgoCD reads this file and automatically discovers the rest 
+# of the infrastructure dynamically.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: godaampe-root
+  namespace: argocd
+
+  labels:
+    app: godaampe
+    environment: production
+    owner: Rahul-Bristlecone
+    org: Godaampe
+
+  # Ensures that if this Root App is deleted, ArgoCD automatically cleans up 
+  # all the child apps it spawned to prevent orphaned resources.
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+
+spec:
+  project: default
+
+  # ---------------------------------------------------------------------------
+  # The Discovery Target
+  # ---------------------------------------------------------------------------
+  # Tells ArgoCD: "Watch this GitHub repository, and read whatever is inside 
+  # the 'argo-cd/child-apps' folder."
+  source:
+    repoURL: https://github.com/Rahul-Bristlecone/godaampe-gitops.git
+    targetRevision: main
+    path: argo-cd/bootstrap/godaampe-portals
+
+  # ---------------------------------------------------------------------------
+  # The Destination
+  # ---------------------------------------------------------------------------
+  # Tells ArgoCD to deploy the child apps into the exact same Kubernetes cluster 
+  # that ArgoCD itself is currently running inside.
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  
+  # ---------------------------------------------------------------------------
+  # Sync Policy & Governance
+  # ---------------------------------------------------------------------------
+  syncPolicy:
+    automated:
+      prune: true       # If a file is deleted from Git, delete the resource in K8s
+      selfHeal: true    # If a resource is modified manually in K8s, revert it back to Git state immediately
+    
+    # "No Deploy Friday" Rule
+    # Blocks ALL deployments across ALL applications on Fridays to prevent weekend outages.
+    syncWindows:
+      - kind: block
+        schedule: "0 0 * * 5"  # Friday (0=Sunday, 5=Friday)
+        duration: 24h           # Block for full 24 hours
+        applications:
+          - '*'                 # Apply to all applications

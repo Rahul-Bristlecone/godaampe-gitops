@@ -1,0 +1,69 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: retailer-deployment
+  namespace: retailer-ns
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: retailer-service
+  template:
+    metadata:
+      labels:
+        app: retailer-service
+    spec:
+      containers:
+      - name: retailer-service
+        image: sharma92/godaampe-portals:retailer-service-f7f3b5e8498af299ae7babf57eaf96c6f25232a199092995687957520b535c6d
+        imagePullPolicy: Always
+        envFrom:
+        - secretRef:
+            name: godaampe-secrets
+        - configMapRef:
+            name: godaampe-config
+        ports:
+        - containerPort: 5000
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "125m"
+          limits:
+            memory: "256Mi"
+            cpu: "250m"
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 5000
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 1
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 5000
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 2
+          failureThreshold: 3
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: retailer-service
+  namespace: retailer-ns
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  type: ClusterIP
+  selector:
+    app: retailer-service
+  ports:
+  - protocol: TCP
+    port: 5000
+    targetPort: 5000
